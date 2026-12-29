@@ -1,0 +1,11 @@
+{
+  "appId": "com.mapleleaf.lvtur.mobile",
+  "appName": "旅图",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

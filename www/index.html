@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="author" content="MapleLeaf" />
+  <meta name="version" content="V1.0.0-Mobile" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://restapi.amap.com https://api.github.com; font-src 'self' data:;" />
+  <title>旅图 · 旅游地图与行程规划</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="mobile.css" />
+</head>
+<body class="mtab-home sheet-peek">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 32 42" width="26" height="34">
+          <path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 41 16 41s15-14 15-25.2C31 7.6 24.3 1 16 1z" fill="#ffffff" />
+          <circle cx="16" cy="15.5" r="6.4" fill="#ff6b4a" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>旅图</h1>
+        <span>旅游地图 · 智能行程规划</span>
+      </div>
+    </div>
+
+    <form class="city-search" id="cityForm" autocomplete="off">
+      <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-3.6-3.6"></path>
+      </svg>
+      <input id="cityInput" type="text" placeholder="输入城市名称，开始探索" spellcheck="false" />
+      <button type="submit" id="citySubmitBtn">探索</button>
+    </form>
+
+    <div class="header-right">
+      <button type="button" class="amap-key-btn" id="amapKeyBtn" title="绑定或更换自己的高德 Web 服务 Key">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"></path>
+          <circle cx="12" cy="10" r="2.5"></circle>
+        </svg>
+        <span id="amapKeyText">高德 Key</span>
+      </button>
+      <span class="amap-badge" title="地图与 POI 数据版权归高德地图所有">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"></path>
+          <circle cx="12" cy="10" r="2.5"></circle>
+        </svg>
+        高德地图 · 数据支持
+      </span>
+      <button type="button" class="license-badge" id="licenseBadge" hidden title="点击修改或续期授权"></button>
+      <button type="button" class="update-btn help-btn" id="openHelpBtn" title="使用说明与帮助" aria-label="使用说明与帮助">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.5"></circle>
+          <path d="M9.6 9.2a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9"></path>
+          <circle cx="12" cy="16.8" r="0.6" fill="currentColor"></circle>
+        </svg>
+      </button>
+      <button type="button" class="update-btn" id="checkUpdateBtn" title="检查是否有新版本">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+          <path d="M21 3v6h-6"></path>
+        </svg>
+        <span id="checkUpdateText">检查更新</span>
+      </button>
+      <span class="app-byline" title="作者与版本信息">作者：MapleLeaf · 版本：V1.0.2</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 左侧：城市探索 -->
+    <aside class="panel explore-panel">
+      <div class="sheet-handle" id="exploreHandle" aria-label="上下拖动调整地图和列表比例">
+        <span></span>
+      </div>
+      <form class="mobile-unified-search" id="unifiedSearchForm" autocomplete="off">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="M20 20l-3.6-3.6"></path>
+        </svg>
+        <input id="unifiedSearchInput" type="text" placeholder="搜索城市 / 景点 / 美食 / 酒店" spellcheck="false" />
+        <button type="submit" id="unifiedSearchBtn">搜索</button>
+      </form>
+      <div class="search-mode-row" id="searchModeRow">
+        <button type="button" class="search-mode-btn active" data-search-mode="city">搜索城市</button>
+        <button type="button" class="search-mode-btn" data-search-mode="place">市内搜索</button>
+        <span class="search-mode-city" id="searchModeCity"></span>
+      </div>
+      <div class="city-head">
+        <div class="city-head-main">
+          <div class="city-title-row">
+            <h2 id="cityName">搜索城市</h2>
+            <span class="city-province" id="cityProvince">中国</span>
+          </div>
+          <p class="city-sub" id="citySub">输入城市名称，开始探索景点、美食与行程规划</p>
+        </div>
+        <button class="icon-btn" id="refreshCityBtn" title="重新获取当前城市数据">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="tabs" id="categoryTabs">
+        <button class="tab active" data-tab="sight">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 20l6.5-11 4 6.5 2.5-4L21 20H3z"></path>
+            <circle cx="17.5" cy="6.5" r="1.8"></circle>
+          </svg>
+          景点
+          <span class="tab-count" id="sightCount">0</span>
+        </button>
+        <button class="tab" data-tab="food">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3v8a2 2 0 0 0 2 2h0V3"></path>
+            <path d="M10 3v7"></path>
+            <path d="M8 13v8"></path>
+            <path d="M17 3c-2 2-2 6 0 8v10"></path>
+          </svg>
+          美食
+          <span class="tab-count" id="foodCount">0</span>
+        </button>
+        <button class="tab" data-tab="search" id="searchTab" hidden>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.6-3.6"></path>
+          </svg>
+          搜索结果
+          <span class="tab-count" id="searchCount">0</span>
+        </button>
+      </div>
+
+      <div class="list-toolbar">
+        <div class="keyword-box">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.6-3.6"></path>
+          </svg>
+          <input id="keywordInput" type="text" placeholder="搜索酒店/地点，如 如家酒店、青岛站" spellcheck="false" />
+          <button type="button" id="keywordClear" title="清空关键词" hidden>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M6 6l12 12M18 6L6 18"></path>
+            </svg>
+          </button>
+        </div>
+        <button type="button" id="keywordBtn" class="btn-ghost-sm">搜索</button>
+      </div>
+
+      <div class="scope-bar" id="scopeBar" title="拖动地图到目标区域后，点击「加载此区域」才会搜索周边景点与美食，不会频繁消耗配额">
+        <span class="scope-dot"></span>
+        <span class="scope-text" id="scopeText">城市热门推荐</span>
+        <button type="button" class="scope-btn primary" id="scopeAreaBtn">加载此区域</button>
+        <button type="button" class="scope-btn ghost" id="scopeCityBtn" hidden>城市热门</button>
+      </div>
+
+      <div class="poi-list" id="poiList"></div>
+    </aside>
+
+    <!-- 中间：高德地图 -->
+    <section class="map-wrap">
+      <div id="map"></div>
+
+      <div class="map-legend" id="mapLegend">
+        <button class="legend-chip active" data-layer="sight" title="显示/隐藏景点标记（规划路线后会默认隐藏周边地标）">
+          <i class="legend-dot sight"></i>景点
+        </button>
+        <button class="legend-chip active" data-layer="food" title="显示/隐藏美食标记（规划路线后会默认隐藏周边地标）">
+          <i class="legend-dot food"></i>美食
+        </button>
+        <button class="legend-chip active" data-layer="route" title="显示/隐藏行程路线与编号标记">
+          <i class="legend-line"></i>路线
+        </button>
+        <button class="legend-chip active" data-layer="wish" title="显示/隐藏预选清单地点标记">
+          <i class="legend-dot wish"></i>预选
+        </button>
+      </div>
+
+      <div class="route-legend" id="routeLegend" hidden title="路线颜色与线型说明">
+        <span class="rl-item walk"><i></i>步行</span>
+        <span class="rl-item subway"><i></i>地铁</span>
+        <span class="rl-item bus"><i></i>公交</span>
+        <span class="rl-item taxi"><i></i>打车</span>
+        <span class="rl-tip">点击线路查看详情</span>
+      </div>
+
+      <button type="button" class="mobile-area-btn" id="mobileAreaBtn">加载此区域</button>
+
+      <div class="map-actions">
+        <button id="fitCityBtn" class="map-fab" title="查看当前城市全部标记">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="7"></circle>
+            <circle cx="12" cy="12" r="2.2"></circle>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+          </svg>
+        </button>
+        <button id="fitRouteBtn" class="map-fab" title="查看当前选中天的路线">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="5" cy="19" r="2.2"></circle>
+            <circle cx="19" cy="5" r="2.2"></circle>
+            <path d="M7 17c4-1 2-5 5-6s1-4 5-4"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="map-welcome" id="mapWelcome">
+        <div class="map-welcome-card">
+          <div class="map-welcome-icon">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-3.6-3.6"></path>
+            </svg>
+          </div>
+          <h3>先搜索一个城市，开始规划旅行</h3>
+          <p>输入城市名后，地图会定位到该城市，并加载景点、美食和行程路线。</p>
+          <form class="welcome-city-form" id="welcomeCityForm" autocomplete="off">
+            <input id="welcomeCityInput" type="text" placeholder="输入城市名，例如：成都、西安、杭州" spellcheck="false" />
+            <button type="submit" id="welcomeCitySubmitBtn">搜索城市</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="map-hint" id="mapHint">先搜索城市 · 点击卡片或标记定位 · 点地图上的地名可选择并加入「预选清单」</div>
+
+      <div class="map-loading" id="mapLoading" hidden>
+        <div class="spinner"></div>
+        <span id="mapLoadingText">正在获取高德地图数据…</span>
+      </div>
+    </section>
+
+    <!-- 右侧：行程规划 / 预选清单 / 地点详情 -->
+    <aside class="panel plan-panel">
+      <div class="sheet-handle plan-sheet-handle" id="planHandle" aria-label="上下拖动调整地图和规划内容比例">
+        <span></span>
+      </div>
+      <div class="right-tabs" id="rightTabs">
+        <button class="rtab active" data-rtab="plan">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16M4 12h16M4 18h10"></path>
+          </svg>
+          行程规划
+        </button>
+        <button class="rtab" data-rtab="wish">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3.5l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.5l-5.4 2.9 1-6.1L3.2 10l6.1-.9L12 3.5z"></path>
+          </svg>
+          预选清单
+          <span class="rtab-count" id="wishTabCount">0</span>
+        </button>
+        <button class="rtab" data-rtab="detail">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"></path>
+            <circle cx="12" cy="10" r="2.4"></circle>
+          </svg>
+          地点详情
+        </button>
+      </div>
+
+      <div class="rtab-view" id="viewPlan">
+        <div class="plan-head">
+          <div class="plan-head-main">
+            <h2>行程规划</h2>
+            <p id="planSummary">0 天 · 0 个地点</p>
+          </div>
+          <div class="plan-head-center">
+            <button class="text-btn" id="importProjectBtn" title="导入旅图行程文件（对方发来的 .lvtur 文件），不会覆盖你原有的文件">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>
+              导入
+            </button>
+            <button class="text-btn" id="exportProjectBtn" title="导出行程文件（含预选清单、行程规划、地图标点与路线），可发给朋友">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19h14"/></svg>
+              导出
+            </button>
+          </div>
+          <div class="plan-head-tools">
+            <button class="text-btn danger" id="clearPlanBtn" title="清空全部行程">清空</button>
+          </div>
+        </div>
+        <div class="auto-order-row manual-order" title="添加地点后默认放在最后；按住地点左侧的拖动柄可拖拽到任意位置（也可拖到其他天），也可用右侧上下箭头微调">
+          <span class="auto-order-dot"></span>
+          <span class="auto-order-text">按选择顺序游览</span>
+          <span class="auto-order-hint">可拖拽排序</span>
+        </div>
+        <div class="home-card" id="homeCard"></div>
+        <div class="plan-days" id="planDays"></div>
+        <div class="plan-footer">
+          <button class="btn-primary full" id="addDayBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14"></path>
+            </svg>
+            添加一天
+          </button>
+          <div class="auto-save-hint">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 6L9 17l-5-5"></path>
+            </svg>
+            <span id="planSaveHintText">配置文件初始化中…</span>
+            <button type="button" class="hint-link-btn" id="changeProjectPathBtn" title="选择配置文件保存在哪里（旧文件会保留）">更改位置</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rtab-view" id="viewWish" hidden>
+        <div class="plan-head">
+          <div class="plan-head-main">
+            <h2>预选清单</h2>
+            <p id="wishSummary">0 个备选地点</p>
+          </div>
+        </div>
+        <div class="wish-card wish-page-card" id="wishCard"></div>
+      </div>
+
+      <div class="rtab-view" id="viewDetail" hidden>
+        <button type="button" class="detail-back-map-btn" id="detailBackToMapBtn">← 返回地图</button>
+        <div class="side-detail" id="placeDetail"></div>
+      </div>
+    </aside>
+
+    <!-- 移动端：我的 -->
+    <section class="mobile-me-panel" id="mobileMePanel" hidden>
+      <div class="me-head">
+        <div class="me-avatar">旅</div>
+        <div>
+          <h2>我的</h2>
+          <p>旅图 Android 版 · 本地离线行程工具</p>
+        </div>
+      </div>
+      <div class="me-list">
+        <div class="me-card">
+          <div class="me-card-title">
+            <span>绑定信息</span>
+            <small>高德 Web 服务 Key</small>
+          </div>
+          <div class="me-card-value" id="meKeyStatus">读取中…</div>
+          <button type="button" class="btn-ghost me-action-btn" id="meKeyBtn">绑定 / 更换高德 Key</button>
+        </div>
+        <div class="me-card">
+          <div class="me-card-title">
+            <span>授权信息</span>
+            <small>一机一码 · 离线授权</small>
+          </div>
+          <div class="me-card-value" id="meLicenseStatus">读取中…</div>
+          <button type="button" class="btn-ghost me-action-btn" id="meLicenseBtn">查看 / 修改授权</button>
+        </div>
+        <button type="button" class="me-row" id="meHelpBtn">
+          <span class="me-row-icon">?</span>
+          <span class="me-row-main"><strong>帮助文档</strong><small>使用说明、功能介绍与合规说明</small></span>
+          <span class="me-row-arrow">›</span>
+        </button>
+        <div class="me-card me-about-card">
+          <div class="me-card-title">
+            <span>作者信息</span>
+            <small>问题反馈与授权联系</small>
+          </div>
+          <div class="me-about-line"><span>作者</span><strong>MapleLeaf</strong></div>
+          <div class="me-about-line">
+            <span>微信</span>
+            <strong>DeepLove_MapleLeaf</strong>
+            <button type="button" class="mini-text-btn" id="meCopyWechatBtn">复制</button>
+          </div>
+        </div>
+        <div class="me-card me-about-card">
+          <div class="me-card-title">
+            <span>版本信息</span>
+            <small>当前版本</small>
+          </div>
+          <div class="me-about-line"><span>版本号</span><strong>V1.0.0（Android MVP）</strong></div>
+          <button type="button" class="btn-primary me-action-btn" id="meCheckUpdateBtn">检查更新</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-compliance-bar" id="appComplianceBar" title="合规提醒：本软件按现状提供，仅限个人学习与非商业使用；地图瓦片、POI 与图片等内容版权归高德地图及相关权利人所有，地图数据 © 高德地图，请遵守高德开放平台服务条款，商业使用须取得高德官方授权。开源组件：Leaflet（BSD-2-Clause）、Electron（MIT）。">
+    合规提醒：本软件按现状提供，仅限个人学习与非商业使用；地图瓦片、POI 与图片等内容版权归高德地图及相关权利人所有（地图数据 © 高德地图），请遵守高德开放平台服务条款，商业使用须取得高德官方授权。开源组件：Leaflet（BSD-2-Clause）、Electron（MIT）。
+  </footer>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <div class="modal-mask" id="licenseModal" hidden>
+    <div class="key-modal-card license-modal-card" role="dialog" aria-modal="true" aria-labelledby="licenseModalTitle">
+      <button type="button" class="modal-close" id="licenseModalClose" hidden title="关闭">×</button>
+      <div class="key-modal-head">
+        <div class="key-modal-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l7 3v5c0 4.6-2.9 8.1-7 10-4.1-1.9-7-5.4-7-10V6l7-3z"></path>
+            <path d="M9 12l2.2 2.2L15.5 10"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 id="licenseModalTitle">激活体验授权</h3>
+          <p id="licenseModalDesc">本软件为个人体验版本，需要先激活后使用。请把下方设备码发给作者，换取专属激活码。</p>
+        </div>
+      </div>
+      <div class="key-modal-body">
+        <div class="key-modal-steps">
+          <div><b>1</b> 复制下方设备码发给作者</div>
+          <div><b>2</b> 收到激活码后粘贴到下方</div>
+          <div><b>3</b> 点击激活并开始使用（一机一码，到期需续期）</div>
+        </div>
+        <div class="device-code-box">
+          <div>
+            <span class="device-code-label">本机设备码</span>
+            <code id="licenseDeviceCode">----</code>
+          </div>
+          <button type="button" class="btn-ghost" id="copyDeviceCodeBtn">复制</button>
+        </div>
+        <label class="key-modal-label" for="licenseCodeInput">激活码</label>
+        <textarea id="licenseCodeInput" rows="3" placeholder="粘贴作者发给你的激活码（LVTU1 开头）" spellcheck="false"></textarea>
+        <div class="key-modal-hint">激活信息只保存在本机；更换手机或重置/重装系统后设备码可能变化，需要重新获取激活码。</div>
+        <div class="key-modal-status" id="licenseStatus"></div>
+      </div>
+      <div class="key-modal-actions">
+        <button type="button" class="btn-ghost" id="licenseCancelBtn" hidden>取消</button>
+        <button type="button" class="btn-primary" id="licenseActivateBtn">激活并开始使用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="keyModal" hidden>
+    <div class="key-modal-card" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+      <button type="button" class="modal-close" id="keyModalClose" title="关闭">×</button>
+      <div class="key-modal-head">
+        <div class="key-modal-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"></path>
+            <circle cx="12" cy="10" r="2.5"></circle>
+          </svg>
+        </div>
+        <div>
+          <h3 id="keyModalTitle">首次使用：配置你的高德 Key</h3>
+          <p id="keyModalDesc">软件不内置公共 Key，需要先绑定你自己的高德 Web 服务 Key，才能搜索周边景点、美食并规划路线。</p>
+        </div>
+      </div>
+      <div class="key-modal-body">
+        <div class="key-modal-steps">
+          <div><b>1</b> 打开高德开放平台 <strong>console.amap.com</strong>，注册并登录</div>
+          <div><b>2</b> 进入「应用管理」→ 创建应用 → 添加 Key，服务平台选择 <strong>Web 服务</strong></div>
+          <div><b>3</b> 复制生成的 Key，粘贴到下方并点击验证</div>
+        </div>
+        <label class="key-modal-label" for="keyModalInput">高德 Web 服务 Key</label>
+        <input id="keyModalInput" type="password" placeholder="粘贴你的高德 Web 服务 Key（通常为 32 位）" spellcheck="false" autocomplete="off" />
+        <div class="key-modal-hint">Key 只保存在你自己的手机上，不会上传到其他地方；验证通过后即可正常使用。使用本软件即表示你同意遵守高德开放平台服务条款，本软件仅供个人学习与非商业使用，商业用途需获得高德官方授权。</div>
+        <div class="key-modal-status" id="keyModalStatus"></div>
+      </div>
+      <div class="key-modal-actions">
+        <button type="button" class="btn-ghost" id="keyModalCancelBtn" hidden>取消</button>
+        <button type="button" class="btn-primary" id="keyModalSaveBtn">验证并开始使用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="helpModal" hidden>
+    <div class="key-modal-card help-modal-card" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+      <button type="button" class="modal-close" id="helpModalClose" title="关闭">×</button>
+      <div class="key-modal-head">
+        <div class="key-modal-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15z"></path>
+            <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 id="helpModalTitle">使用说明</h3>
+          <p>旅图 Android V1.0.0 · 作者：MapleLeaf · 微信：DeepLove_MapleLeaf</p>
+        </div>
+      </div>
+      <div class="key-modal-body help-body">
+        <h4>一、首次使用</h4>
+        <p><strong>配置高德 Key：</strong>软件不内置高德 Key，首次使用请在底部「我的 → 绑定信息」中填写自己的高德 Web 服务 Key。获取方式：用手机浏览器打开高德开放平台 → 应用管理 → 创建应用 → 添加 Key → 服务平台选择「Web 服务」，复制后粘贴即可。</p>
+        <p><strong>激活授权：</strong>首次打开会显示本机设备码，复制后添加作者微信 <strong>DeepLove_MapleLeaf</strong> 获取激活码并粘贴激活。激活后在底部「我的 → 授权信息」查看有效期、修改授权名字或续期；授权与当前手机绑定，更换手机或重置系统后需重新获取激活码。</p>
+        <h4>二、手机端操作</h4>
+        <ul>
+          <li><strong>底部导航：</strong>底部有「首页 / 规划 / 我的」三个入口。</li>
+          <li><strong>首页与搜索：</strong>上方是地图，下方是搜索框。搜索框下面可切换「搜索城市 / 市内搜索」：搜索城市用于切换并加载新的城市，成功后自动进入市内搜索；市内搜索只在当前城市查找景点、美食、酒店，不会误切换到别的城市。按住底部横条向上拖动可展开到半屏或近乎全屏，向下拖动可收回成搜索框。</li>
+          <li><strong>加载此区域：</strong>拖动地图后，点击地图上的「加载此区域」才会搜索当前范围，避免频繁消耗 Key 配额。</li>
+          <li><strong>地图标点：</strong>点击地图标记会出现小介绍框，点击介绍框即可进入地点详情；在详情页左上角点「返回地图」可快速回到刚才的地图位置。</li>
+          <li><strong>规划与地图：</strong>点底部「规划」后，上方保留地图，下方是可上下拖动的规划抽屉，抽屉里切换「行程规划 / 预选清单 / 地点详情」三个页签；拖动分界条可调整地图和内容比例，轻点分界条也可切换档位。点行程地点时地图会同步定位并弹出介绍框。</li>
+          <li><strong>拖拽排序：</strong>行程地点左侧有拖动柄，直接按住拖动柄上下拖动即可调整顺序或拖到其他天；按住地点文字区域约 0.2 秒也可进入拖动。拖动时把手指移到目标位置再松开，也可用右侧箭头微调。</li>
+          <li><strong>地图点路线：</strong>点路线附近会优先选中该路段，不会误选到底图上的其他地标；双指放大地图后点路线查看换乘信息更方便。</li>
+          <li><strong>预选清单：</strong>把想去的地方先加入预选，之后随时安排到任意一天；加入行程后仍会保留，除非手动取消预选。</li>
+          <li><strong>路线推荐：</strong>自动比较步行、公交地铁和打车；距离较近时优先步行；公共交通会显示完整换乘过程（步行、地铁/公交线路和上下车站）。</li>
+          <li><strong>地点详情：</strong>点击景点/美食卡片或地图标记后，在「规划 → 地点详情」查看详细介绍，可加入行程、设为根据地或加入预选。</li>
+          <li><strong>单日导出：</strong>每天可导出路线图图片（PNG）和行程单文档（HTML），通过手机系统分享保存或发送给朋友。</li>
+        </ul>
+        <h4>三、.lvtur 行程文件</h4>
+        <ul>
+          <li>在「规划 → 行程规划」顶部点击「导出」，可把当前城市、行程、预选清单、地图标点和路线保存为 <code>.lvtur</code> 文件，并通过系统分享发送或保存到手机。</li>
+          <li>点击「导入」可从手机文件中选择朋友或其他设备发来的 <code>.lvtur</code> 文件，导入后即可查看和修改；本机会保留当前行程文件，建议重要行程先导出备份。</li>
+          <li>不同设备上的旅图使用同一种 <code>.lvtur</code> 格式，可互相发送并导入；分享给朋友不会影响对方原来的行程文件。</li>
+        </ul>
+        <h4>四、版本与更新</h4>
+        <p>当前版本为 Android V1.0.0（移动端 MVP）。绑定信息、授权信息、作者信息、版本信息和「检查更新」都集中在底部「我的」页面；有新版本时可在「我的 → 版本信息」中点击「检查更新」下载安装包。</p>
+        <h4>五、合规与免责说明</h4>
+        <ul>
+          <li>本软件仅供个人学习与非商业使用；如需商业用途，请自行取得高德地图及相关权利的正式授权，并遵守高德开放平台服务条款。</li>
+          <li>地图瓦片、POI 信息及相关图片版权归高德地图及相应权利人所有。</li>
+          <li>本软件不内置、不代管、不上传用户的高德 Key，Key 由用户自行申请并保存在本机，请妥善保管。</li>
+          <li>本软件使用 Leaflet（BSD-2-Clause）、Capacitor（MIT）等开源组件，相关权利归各自作者所有。</li>
+          <li>软件按现状提供，地图数据、路线与时间估算仅供参考，作者不对因使用本软件产生的任何直接或间接损失承担责任。</li>
+        </ul>
+        <div class="help-contact">
+          联系作者微信：<strong>DeepLove_MapleLeaf</strong>
+        </div>
+      </div>
+      <div class="key-modal-actions">
+        <button type="button" class="btn-ghost" id="helpGithubBtn">打开 GitHub 页面</button>
+        <button type="button" class="btn-primary" id="helpModalOk">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="updateModal" hidden>
+    <div class="key-modal-card update-modal-card" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+      <button type="button" class="modal-close" id="updateModalClose" title="关闭">×</button>
+      <div class="key-modal-head">
+        <div class="key-modal-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V4"></path>
+            <path d="M7.5 8.5L12 4l4.5 4.5"></path>
+            <path d="M4 19h16"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 id="updateModalTitle">发现新版本</h3>
+          <p id="updateVersions"></p>
+        </div>
+      </div>
+      <div class="key-modal-body">
+        <div class="key-modal-label">更新内容</div>
+        <div class="update-notes" id="updateNotes"></div>
+        <div class="key-modal-hint" id="updateHint">下载安装包覆盖安装即可，原有配置、高德 Key、授权信息、行程与预选清单都会保留。</div>
+      </div>
+      <div class="key-modal-actions">
+        <button type="button" class="btn-ghost" id="updateReleaseBtn">打开 Release 页面</button>
+        <button type="button" class="btn-primary" id="updateDownloadBtn">下载安装包</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="mobile-tabbar" id="mobileTabbar" aria-label="主导航">
+    <button type="button" class="mobile-tab" data-mtab="home">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <span>首页</span>
+    </button>
+    <button type="button" class="mobile-tab" data-mtab="plan">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18.5" cy="18" r="2"/></svg>
+      <span>规划</span>
+    </button>
+    <button type="button" class="mobile-tab" data-mtab="me">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6"/></svg>
+      <span>我的</span>
+    </button>
+  </nav>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/tweetnacl.min.js"></script>
+  <script src="js/mobile-bridge.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/plan.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/project.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/mobile.js"></script>
+</body>
+</html>

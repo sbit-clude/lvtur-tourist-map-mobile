@@ -1,0 +1,25 @@
+{
+  "name": "lvtur-mobile",
+  "version": "1.0.0",
+  "description": "旅图 Android 移动端（Capacitor）",
+  "author": "MapleLeaf",
+  "private": true,
+  "scripts": {
+    "cap:add": "cap add android",
+    "cap:sync": "cap sync android",
+    "android:copy": "cap copy android",
+    "web:serve": "npx --yes http-server www -p 8080 -c-1"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.4",
+    "@capacitor/browser": "^6.0.6",
+    "@capacitor/core": "6.2.4",
+    "@capacitor/device": "^6.0.2",
+    "@capacitor/filesystem": "^6.0.2",
+    "@capacitor/share": "^6.0.2",
+    "tweetnacl": "1.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.4"
+  }
+}
