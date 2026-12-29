@@ -549,7 +549,7 @@ async function handleCitySearch(query) {
   const q = String(query || '').trim();
   if (!q) {
     toast('请输入要搜索的城市名称，例如：青岛', 'warn');
-    return;
+    return false;
   }
   const btn = $('#citySubmitBtn');
   btn.disabled = true;
@@ -560,12 +560,14 @@ async function handleCitySearch(query) {
       setMapLoading(false);
       $('#cityInput').value = state.city ? state.city.name : '';
       toast(`没有找到城市「${q}」，请检查名称是否正确`, 'error');
-      return;
+      return false;
     }
     await loadCity(resolved);
+    return true;
   } catch (err) {
     setMapLoading(false);
     toast(`搜索城市失败：${err.message || err}`, 'error');
+    return false;
   } finally {
     btn.disabled = false;
   }
@@ -1487,8 +1489,8 @@ function bindEvents() {
     const target = oe && oe.target;
     if (target && target.closest && target.closest('.leaflet-marker-pane, .leaflet-tooltip-pane, .leaflet-tooltip, .leaflet-popup-pane, .leaflet-control, .route-line, .route-arrow-wrap, .leaflet-marker-icon')) return;
     if (typeof snapCustomMarker === 'function' && snapCustomMarker(e.latlng, oe)) return;
-    const hasRouteHit = typeof hitRouteAt === 'function' && Array.isArray(Object.keys(state.routes || {})) && Object.keys(state.routes || {}).length > 0 && hitRouteAt(e.latlng, 16);
-    if (hasRouteHit) return;
+    const hasRoutes = !!(state.routes && Object.keys(state.routes).length);
+    if (hasRoutes && typeof hitRouteAt === 'function' && hitRouteAt(e.latlng, 16)) return;
     if (state.loadingCity) return;
     if (typeof pickBaseMapPoi === 'function') pickBaseMapPoi(e.latlng);
   });

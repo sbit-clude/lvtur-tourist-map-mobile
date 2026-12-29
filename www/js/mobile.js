@@ -352,8 +352,8 @@
     }
     if (searchMode === 'city') {
       setSheetSnap('half');
-      await handleCitySearch(q);
-      if (state.city && state.city.name) {
+      const ok = await handleCitySearch(q);
+      if (ok && state.city && state.city.name) {
         // 切换成功后自动进入市内搜索模式，后续可直接搜景点/美食/酒店
         setSearchMode('place', { clearInput: true });
         setSheetSnap('half');
